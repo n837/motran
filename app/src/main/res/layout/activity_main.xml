@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:context=".MainActivity">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="motran (일본어·영어 → 한국어)"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="앱 브라우저에서 영상이 있는 사이트를 열고 '자막과 함께 보기'를 누르세요. 영상과 맞춰 번역 자막이 뜹니다. 모든 처리는 폰 안에서 무료로 이뤄집니다." />
+
+    <Button
+        android:id="@+id/browserButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="앱 브라우저로 영상 보기" />
+
+    <Button
+        android:id="@+id/localButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="내 폰에 저장된 영상 보기" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="영상 언어" />
+
+    <RadioGroup
+        android:id="@+id/langGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <RadioButton
+            android:id="@+id/langJa"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="일본어" />
+
+        <RadioButton
+            android:id="@+id/langEn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="영어" />
+    </RadioGroup>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="음성 인식 모델 (Whisper)" />
+
+    <RadioGroup
+        android:id="@+id/modelGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <RadioButton
+            android:id="@+id/modelBase"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="base — 약 60MB, 빠름" />
+
+        <RadioButton
+            android:id="@+id/modelSmall"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="small — 약 190MB, 더 정확" />
+    </RadioGroup>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="번역 엔진" />
+
+    <RadioGroup
+        android:id="@+id/engineGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <RadioButton
+            android:id="@+id/engineHymt"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Hy-MT3 1.8B — 자연스러운 번역 (권장, 약 1.35GB)" />
+
+        <RadioButton
+            android:id="@+id/engineMlkit"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="ML Kit — 가볍지만 번역이 어색함" />
+    </RadioGroup>
+
+    <TextView
+        android:id="@+id/posLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="자막 위치" />
+
+    <SeekBar
+        android:id="@+id/posSeek"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:max="85" />
+
+    <TextView
+        android:id="@+id/sizeLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="자막 글자 크기" />
+
+    <SeekBar
+        android:id="@+id/sizeSeek"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:max="20" />
+
+    <TextView
+        android:id="@+id/bgLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="자막 배경 진하기" />
+
+    <SeekBar
+        android:id="@+id/bgSeek"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:max="100" />
+
+    <TextView
+        android:id="@+id/subPreview"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="6dp"
+        android:paddingStart="12dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="4dp"
+        android:text="자막 미리보기 — 이 세계는 연결로 가득 차 있다"
+        android:textColor="#FFFFFF" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="자막 말투" />
+
+    <RadioGroup
+        android:id="@+id/styleGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <RadioButton
+            android:id="@+id/styleAuto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="자동" />
+
+        <RadioButton
+            android:id="@+id/stylePolite"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="존댓말" />
+
+        <RadioButton
+            android:id="@+id/styleCasual"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="반말" />
+    </RadioGroup>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="용어집 (한 줄에 하나, 일본어=한국어 / 예: トランプ=트럼프)" />
+
+    <EditText
+        android:id="@+id/glossaryEdit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="top"
+        android:inputType="textMultiLine"
+        android:minLines="3" />
+
+    <Button
+        android:id="@+id/glossarySave"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="용어집 저장" />
+
+
+    <Button
+        android:id="@+id/termsButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="이용약관" />
+
+    <Button
+        android:id="@+id/licensesButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="오픈소스 라이선스" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="예비 번역·페이지 번역: Google 번역(ML Kit, 폰 안에서 처리)"
+        android:textSize="12sp" />
+
+    <Button
+        android:id="@+id/clearCuesButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="저장된 자막 지우기" />
+
+    <Button
+        android:id="@+id/benchButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="번역 비교 테스트 (Hy-MT3 vs ML Kit)" />
+
+    <TextView
+        android:id="@+id/benchText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textIsSelectable="true" />
+
+    <TextView
+        android:id="@+id/statusText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="대기 중" />
+
+</LinearLayout>
+
+</ScrollView>
