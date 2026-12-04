@@ -643,7 +643,11 @@ class LookaheadSubtitler(
         fun httpReason(e: Throwable): String {
             var c: Throwable? = e
             while (c != null) {
-                if (c is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) return "HTTP ${c.responseCode}"
+                if (c is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                    val host = c.dataSpec.uri.host ?: ""
+                    val server = c.headerFields.entries.firstOrNull { it.key.equals("Server", true) }?.value?.firstOrNull()
+                    return "HTTP ${c.responseCode} ($host${server?.let { ", $it" } ?: ""})"
+                }
                 c = c.cause
             }
             return (e as? androidx.media3.common.PlaybackException)?.errorCodeName ?: (e.message ?: "알 수 없는 오류")

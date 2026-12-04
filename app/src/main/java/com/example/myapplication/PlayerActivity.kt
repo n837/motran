@@ -96,10 +96,8 @@ class PlayerActivity : AppCompatActivity() {
             }
         // 쿠키는 고정 헤더로 넣지 않음: 요청마다 그 주소에 맞는 쿠키만 붙임 (리다이렉트 포함)
         WebViewCookies.install()
-        val http = DefaultHttpDataSource.Factory()
-            .setUserAgent(intent.getStringExtra(EXTRA_UA))
-            .setAllowCrossProtocolRedirects(true)
-            .setDefaultRequestProperties(headers)
+        // 403이면 헤더 조합을 바꿔 재시도 (기기마다 브라우저가 보내는 헤더가 달라 거절되는 경우 대비)
+        val http = FallbackHttp(intent.getStringExtra(EXTRA_UA), headers)
         // 인터넷 영상 + 폰에 저장된 영상(content://, file://) 모두
         val dsf = androidx.media3.datasource.DefaultDataSource.Factory(this, http)
 
