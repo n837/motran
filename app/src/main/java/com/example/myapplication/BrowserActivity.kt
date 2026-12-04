@@ -276,7 +276,6 @@ class BrowserActivity : AppCompatActivity() {
             .putExtra(PlayerActivity.EXTRA_URL, mediaUrl)
             .putExtra(PlayerActivity.EXTRA_REFERER, page)
             .putExtra(PlayerActivity.EXTRA_UA, web.settings.userAgentString)
-            .putExtra(PlayerActivity.EXTRA_COOKIE, CookieManager.getInstance().getCookie(mediaUrl) ?: "")
             .putStringArrayListExtra(PlayerActivity.EXTRA_HEADERS,
                 ArrayList(synchronized(found) { foundHeaders[mediaUrl] }.orEmpty().map { "${it.key}\n${it.value}" })))
     }

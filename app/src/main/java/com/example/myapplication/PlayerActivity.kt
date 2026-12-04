@@ -43,7 +43,6 @@ class PlayerActivity : AppCompatActivity() {
         const val EXTRA_URL = "url"
         const val EXTRA_REFERER = "referer"
         const val EXTRA_UA = "ua"
-        const val EXTRA_COOKIE = "cookie"
         const val EXTRA_HEADERS = "headers"   // 브라우저가 실제로 보낸 요청 헤더 ("이름\n값" 목록)
         private const val START_LEAD_MS = 6_000L   // 처음 재생 전에 준비해 둘 자막 분량
     }
@@ -85,7 +84,7 @@ class PlayerActivity : AppCompatActivity() {
         // 브라우저가 그 영상을 받을 때 보낸 헤더(Referer·Origin 등)를 그대로 사용 — 사이트 검사 통과용
         intent.getStringArrayListExtra(EXTRA_HEADERS)?.forEach { kv ->
             val k = kv.substringBefore('\n'); val v = kv.substringAfter('\n')
-            if (k.lowercase() !in setOf("range", "accept-encoding", "host", "content-length", "connection", "user-agent"))
+            if (k.lowercase() !in setOf("range", "accept-encoding", "host", "content-length", "connection", "user-agent", "cookie"))
                 headers[k] = v
         }
         if (headers.keys.none { it.equals("Referer", true) })
@@ -95,7 +94,8 @@ class PlayerActivity : AppCompatActivity() {
                 val u = android.net.Uri.parse(ref)
                 if (u.scheme != null && u.host != null) headers["Origin"] = "${u.scheme}://${u.host}"
             }
-        intent.getStringExtra(EXTRA_COOKIE)?.takeIf { it.isNotEmpty() }?.let { headers["Cookie"] = it }
+        // 쿠키는 고정 헤더로 넣지 않음: 요청마다 그 주소에 맞는 쿠키만 붙임 (리다이렉트 포함)
+        WebViewCookies.install()
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(intent.getStringExtra(EXTRA_UA))
             .setAllowCrossProtocolRedirects(true)
