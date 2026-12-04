@@ -10,7 +10,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![On-device AI](https://img.shields.io/badge/AI-100%25%20On--device-6C4DF5)](#-동작-원리)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue)](LICENSE)
-[![Download APK](https://img.shields.io/badge/Download-APK%20v1.0.3-FFC83D?logo=android&logoColor=black)](release/motran-v1.0.3.apk?raw=1)
+[![Download APK](https://img.shields.io/badge/Download-APK%20v1.0.4-FFC83D?logo=android&logoColor=black)](release/motran-v1.0.4.apk?raw=1)
 
 [다운로드](#-다운로드) · [주요 기능](#-주요-기능) · [동작 원리](#-동작-원리) · [빌드](#-직접-빌드하기) · [라이선스](#-라이선스)
 
@@ -41,7 +41,7 @@
 
 | 파일 | 버전 | 크기 |
 |---|---|---|
-| [**motran-v1.0.3.apk**](release/motran-v1.0.3.apk?raw=1) | 1.0.3 | 약 31MB |
+| [**motran-v1.0.4.apk**](release/motran-v1.0.4.apk?raw=1) | 1.0.4 | 약 31MB |
 
 1. 폰에서 위 APK를 내려받아 설치합니다 (설정에서 **출처를 알 수 없는 앱 설치** 허용).
 2. 처음 실행하면 이용약관에 동의한 뒤 AI 모델을 내려받습니다 (약 1.4~1.6GB, **Wi-Fi 권장**).

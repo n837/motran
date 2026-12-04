@@ -62,7 +62,6 @@ class PlayerActivity : AppCompatActivity() {
     private val toggleBtn by lazy { findViewById<TextView>(R.id.rotateButton) }
     private var videoW = 16; private var videoH = 9
     private var inPip = false
-    private var autoRotated = false
     private var noSubUntil = 0L
     private var liveNoted = false
 
@@ -141,10 +140,6 @@ class PlayerActivity : AppCompatActivity() {
                 if (size.width > 0 && size.height > 0) {
                     videoW = (size.width * size.pixelWidthHeightRatio).toInt(); videoH = size.height
                     updatePipParams()
-                }
-                if (!autoRotated && size.width > 0 && size.height > 0) {
-                    autoRotated = true
-                    if (size.width * size.pixelWidthHeightRatio > size.height) setLandscape(true)
                 }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {

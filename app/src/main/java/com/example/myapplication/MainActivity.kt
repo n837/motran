@@ -113,7 +113,7 @@ class MainActivity : AppCompatActivity() {
         // 자막 위치 (영상 재생 중 자막을 끌어서 옮겨도 같은 값이 바뀜)
         val posLabel = findViewById<TextView>(R.id.posLabel)
         val posSeek = findViewById<SeekBar>(R.id.posSeek)
-        fun posText(p: Int) = "자막 위치(세로 화면) — 아래에서 $p% 높이 · 가로 화면 위치는 재생 중 자막을 끌어서 따로 정함"
+        fun posText(p: Int) = "자막 위치(세로 화면) — 아래에서 $p%  ·  가로 화면은 재생 중 자막을 끌어서 조정"
         posSeek.progress = Models.subtitlePos(this)
         posLabel.text = posText(posSeek.progress)
         posSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {

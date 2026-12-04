@@ -42,7 +42,17 @@ object BrowserData {
     fun clearHistory(ctx: Context) = save(ctx, "history", emptyList())
 
     fun adBlock(ctx: Context) = prefs(ctx).getBoolean("adblock", false)
+    fun useCache(ctx: Context) = prefs(ctx).getBoolean("useCache", true)
+    fun setUseCache(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("useCache", on).apply()
     fun setAdBlock(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("adblock", on).apply()
+    fun desktop(ctx: Context) = prefs(ctx).getBoolean("desktop", false)
+    fun setDesktop(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("desktop", on).apply()
+    fun textZoom(ctx: Context) = prefs(ctx).getInt("textZoom", 100)
+    fun setTextZoom(ctx: Context, v: Int) = prefs(ctx).edit().putInt("textZoom", v).apply()
+    fun thirdPartyCookies(ctx: Context) = prefs(ctx).getBoolean("thirdCookies", true)
+    fun setThirdPartyCookies(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("thirdCookies", on).apply()
+    fun homePage(ctx: Context) = prefs(ctx).getString("home", null) ?: "https://www.google.com"
+    fun setHomePage(ctx: Context, url: String) = prefs(ctx).edit().putString("home", url).apply()
 
     /** 대표적인 광고·추적 서버 (주소 끝이 이 이름이면 막음) */
     private val adHosts = listOf(

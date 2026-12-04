@@ -33,13 +33,20 @@
                 android:hint="주소 또는 검색어"
                 android:imeOptions="actionGo"
                 android:inputType="textUri"
-                android:singleLine="true" />
+                android:selectAllOnFocus="true"
+                android:singleLine="true"
+                android:textSize="15sp" />
 
             <Button
-                android:id="@+id/goButton"
+                android:id="@+id/reloadButton"
+                style="?android:attr/borderlessButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="이동" />
+                android:minWidth="0dp"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:text="⟳"
+                android:textSize="18sp" />
 
             <Button
                 android:id="@+id/langButton"
@@ -63,6 +70,16 @@
                 android:text="★"
                 android:textSize="18sp" />
         </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/pageProgress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:max="100"
+            android:progressTint="#9C8CF5"
+            android:progressBackgroundTint="#00000000"
+            android:visibility="invisible" />
 
         <WebView
             android:id="@+id/webView"

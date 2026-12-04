@@ -3,6 +3,7 @@ package com.example.myapplication
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -57,10 +58,18 @@ class BrowserActivity : AppCompatActivity() {
         adBlock = BrowserData.adBlock(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
+        web.settings.cacheMode = if (BrowserData.useCache(this)) android.webkit.WebSettings.LOAD_DEFAULT else android.webkit.WebSettings.LOAD_NO_CACHE
         web.settings.mediaPlaybackRequiresUserGesture = true
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+        mobileUa = web.settings.userAgentString
+        applySettings()
         web.addJavascriptInterface(Bridge(), "SubtitleBridge")
-        web.webChromeClient = WebChromeClient()
+        val progress = findViewById<android.widget.ProgressBar>(R.id.pageProgress)
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, p: Int) {
+                progress.progress = p
+                progress.visibility = if (p in 1..99) View.VISIBLE else View.INVISIBLE
+            }
+        }
         web.webViewClient = object : WebViewClient() {
             // 페이지가 불러오는 모든 요청을 살펴 영상 주소를 찾음
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -85,10 +94,17 @@ class BrowserActivity : AppCompatActivity() {
             }
         }
 
-        findViewById<Button>(R.id.goButton).setOnClickListener { go() }
-        urlEdit.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_GO) { go(); true } else false }
+        urlEdit.setOnEditorActionListener { v, id, _ ->
+            if (id == EditorInfo.IME_ACTION_GO) {
+                go(); v.clearFocus()
+                (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                    .hideSoftInputFromWindow(v.windowToken, 0)
+                true
+            } else false
+        }
         watch.setOnClickListener { chooseAndPlay() }
         findViewById<Button>(R.id.menuButton).setOnClickListener { showMenu() }
+        findViewById<Button>(R.id.reloadButton).setOnClickListener { web.reload() }
         // 영상 언어 바로 바꾸기 (日 ↔ EN)
         langBtn = findViewById(R.id.langButton)
         updateLangBtn()
@@ -124,7 +140,7 @@ class BrowserActivity : AppCompatActivity() {
             }
         })
 
-        web.loadUrl(intent.getStringExtra("url") ?: "https://www.google.com")
+        web.loadUrl(intent.getStringExtra("url") ?: BrowserData.homePage(this))
 
     }
 
@@ -141,7 +157,9 @@ class BrowserActivity : AppCompatActivity() {
             if (adBlock) "광고 차단 끄기 (지금 켜짐)" else "광고 차단 켜기 (지금 꺼짐)",
             if (pageTranslated) "페이지 원문으로 되돌리기" else "이 페이지 한국어로 번역",
             "영상 언어 바꾸기 (지금 ${Models.lang(this).label})",
-            "내 폰에 저장된 영상 열기"
+            "내 폰에 저장된 영상 열기",
+            "새로고침",
+            "브라우저 설정"
         )
         AlertDialog.Builder(this).setItems(items) { _, i ->
             when (i) {
@@ -161,8 +179,122 @@ class BrowserActivity : AppCompatActivity() {
                 } else translatePage()
                 5 -> langBtn.performClick()
                 6 -> pickLocal.launch(LocalVideo.TYPES)
+                7 -> web.reload()
+                8 -> showSettings()
             }
         }.show()
+    }
+
+    private var mobileUa = ""
+
+    /** 저장된 브라우저 설정을 WebView에 적용 */
+    private fun applySettings() {
+        val st = web.settings
+        st.cacheMode = if (BrowserData.useCache(this)) android.webkit.WebSettings.LOAD_DEFAULT else android.webkit.WebSettings.LOAD_NO_CACHE
+        st.textZoom = BrowserData.textZoom(this)
+        val desktop = BrowserData.desktop(this)
+        st.userAgentString = if (desktop)
+            mobileUa.replace(Regex("""\(Linux; Android[^)]*\)"""), "(X11; Linux x86_64)").replace(" Mobile", "")
+        else mobileUa
+        st.useWideViewPort = desktop
+        st.loadWithOverviewMode = desktop
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, BrowserData.thirdPartyCookies(this))
+    }
+
+    /** 브라우저 설정 화면 */
+    private fun showSettings() {
+        val dp = resources.displayMetrics.density
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
+        }
+        fun sw(label: String, on: Boolean) = android.widget.Switch(this).apply {
+            text = label; isChecked = on; setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
+            box.addView(this)
+        }
+        val swAd = sw("광고 차단", adBlock)
+        val swCache = sw("캐시 사용 (끄면 매번 새로 받음)", BrowserData.useCache(this))
+        val swDesk = sw("PC 버전 사이트로 보기", BrowserData.desktop(this))
+        val swCookie = sw("다른 사이트 쿠키 허용 (끄면 일부 로그인·영상이 안 될 수 있음)", BrowserData.thirdPartyCookies(this))
+
+        val zoomLabel = android.widget.TextView(this).apply { setPadding(0, (12 * dp).toInt(), 0, 0) }
+        box.addView(zoomLabel)
+        val zoom = android.widget.SeekBar(this).apply { max = 150; progress = BrowserData.textZoom(this@BrowserActivity) - 50 }
+        fun showZoom() { zoomLabel.text = "글자 크기 — ${zoom.progress + 50}%" }
+        showZoom()
+        zoom.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(b: android.widget.SeekBar?, p: Int, u: Boolean) = showZoom()
+            override fun onStartTrackingTouch(b: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(b: android.widget.SeekBar?) {}
+        })
+        box.addView(zoom)
+
+        box.addView(android.widget.TextView(this).apply { text = "시작 페이지"; setPadding(0, (12 * dp).toInt(), 0, 0) })
+        val home = android.widget.EditText(this).apply {
+            setText(BrowserData.homePage(this@BrowserActivity)); isSingleLine = true
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        box.addView(home)
+        box.addView(Button(this).apply {
+            text = "지금 페이지를 시작 페이지로"
+            setOnClickListener { home.setText(web.url ?: "") }
+        })
+        box.addView(Button(this).apply {
+            text = "캐시·저장 데이터 관리"
+            setOnClickListener { showCache() }
+        })
+
+        AlertDialog.Builder(this).setTitle("브라우저 설정")
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
+            .setPositiveButton("저장") { _, _ ->
+                adBlock = swAd.isChecked; BrowserData.setAdBlock(this, adBlock)
+                BrowserData.setUseCache(this, swCache.isChecked)
+                BrowserData.setDesktop(this, swDesk.isChecked)
+                BrowserData.setThirdPartyCookies(this, swCookie.isChecked)
+                BrowserData.setTextZoom(this, zoom.progress + 50)
+                home.text.toString().trim().takeIf { it.startsWith("http") }?.let { BrowserData.setHomePage(this, it) }
+                applySettings()
+                web.reload()
+            }
+            .setNegativeButton("취소", null).show()
+    }
+
+    private fun dirSize(f: java.io.File): Long =
+        if (f.isFile) f.length() else f.listFiles()?.sumOf { dirSize(it) } ?: 0L
+
+    private fun mb(b: Long) = if (b < 1048576) "${(b + 1023) / 1024} KB"
+        else String.format(java.util.Locale.US, "%.1f MB", b / 1048576.0)
+
+    /** 캐시 용량 확인 + 캐시 사용 여부 + 항목별 지우기 */
+    private fun showCache() {
+        val cueDir = java.io.File(filesDir, "cues")
+        val cueCount = cueDir.listFiles()?.size ?: 0
+        val useCache = BrowserData.useCache(this)
+        val msg = "브라우저 캐시: ${mb(dirSize(cacheDir))}\n" +
+            "저장된 자막: ${cueCount}개 (${mb(dirSize(cueDir))}, 30일 지나면 자동 삭제)\n" +
+            "캐시 사용: ${if (useCache) "켜짐" else "꺼짐 (매번 새로 받음)"}"
+        val items = arrayOf("브라우저 캐시 비우기", "쿠키·로그인 정보 지우기", "저장된 자막 지우기")
+        val checked = BooleanArray(items.size)
+        AlertDialog.Builder(this).setTitle("캐시·저장 데이터")
+            .setMessage(msg)
+            .setPositiveButton("지울 항목 고르기") { _, _ ->
+                AlertDialog.Builder(this).setTitle("지울 항목")
+                    .setMultiChoiceItems(items, checked) { _, i, on -> checked[i] = on }
+                    .setPositiveButton("지우기") { _, _ ->
+                        if (checked[0]) web.clearCache(true)
+                        if (checked[1]) {
+                            android.webkit.CookieManager.getInstance().removeAllCookies(null)
+                            android.webkit.WebStorage.getInstance().deleteAllData()
+                        }
+                        if (checked[2]) cueDir.listFiles()?.forEach { it.delete() }
+                        if (checked.any { it }) {
+                            android.widget.Toast.makeText(this, "지웠습니다", android.widget.Toast.LENGTH_SHORT).show()
+                            web.reload()
+                        }
+                    }
+                    .setNegativeButton("취소", null).show()
+            }
+            .setNegativeButton("닫기", null).show()
     }
 
     private fun showPages(title: String, list: List<BrowserData.Page>, canDelete: Boolean) {
