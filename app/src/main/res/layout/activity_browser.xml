@@ -11,64 +11,68 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="56dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="4dp">
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
 
-            <Button
+            <ImageButton
                 android:id="@+id/settingsButton"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:text="설정" />
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="motran 설정"
+                android:src="@drawable/ic_home" />
 
             <EditText
                 android:id="@+id/urlEdit"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
+                android:background="@drawable/url_bg"
                 android:hint="주소 또는 검색어"
                 android:imeOptions="actionGo"
                 android:inputType="textUri"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:selectAllOnFocus="true"
                 android:singleLine="true"
                 android:textSize="15sp" />
 
-            <Button
+            <ImageButton
                 android:id="@+id/reloadButton"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:paddingStart="6dp"
-                android:paddingEnd="6dp"
-                android:text="⟳"
-                android:textSize="18sp" />
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="새로고침"
+                android:src="@drawable/ic_refresh" />
 
-            <Button
+            <TextView
                 android:id="@+id/langButton"
-                style="?android:attr/borderlessButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minWidth="0dp"
+                android:layout_height="30dp"
+                android:layout_marginStart="2dp"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/lang_bg"
+                android:gravity="center"
+                android:minWidth="36dp"
                 android:paddingStart="6dp"
                 android:paddingEnd="6dp"
                 android:text="日"
-                android:textSize="16sp" />
+                android:textColor="#9C8CF5"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
-            <Button
+            <ImageButton
                 android:id="@+id/menuButton"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:text="★"
-                android:textSize="18sp" />
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="메뉴"
+                android:src="@drawable/ic_more" />
         </LinearLayout>
 
         <ProgressBar

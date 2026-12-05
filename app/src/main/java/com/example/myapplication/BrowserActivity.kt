@@ -26,7 +26,10 @@ import androidx.core.view.WindowInsetsCompat
 class BrowserActivity : AppCompatActivity() {
 
     private val pickLocal = LocalVideo.register(this)
-    private lateinit var langBtn: Button
+    private lateinit var langBtn: android.widget.TextView
+    private lateinit var reloadBtn: android.widget.ImageButton
+    private var currentUrl = ""
+    private var loading = false
     @Volatile private var pageTranslated = false
     private var lastBackAt = 0L
 
@@ -60,7 +63,12 @@ class BrowserActivity : AppCompatActivity() {
         web.settings.domStorageEnabled = true
         web.settings.cacheMode = if (BrowserData.useCache(this)) android.webkit.WebSettings.LOAD_DEFAULT else android.webkit.WebSettings.LOAD_NO_CACHE
         web.settings.mediaPlaybackRequiresUserGesture = true
-        mobileUa = web.settings.userAgentString
+        // 태블릿 WebView는 UA에 'Mobile'이 없어 사이트가 PC 화면을 보냄 → 휴대폰용 화면을 받도록 'Mobile' 추가
+        mobileUa = web.settings.userAgentString.let { ua ->
+            if (ua.contains(" Mobile")) ua
+            else if (ua.contains(" Safari/")) ua.replace(" Safari/", " Mobile Safari/")
+            else "$ua Mobile"
+        }
         applySettings()
         web.addJavascriptInterface(Bridge(), "SubtitleBridge")
         val progress = findViewById<android.widget.ProgressBar>(R.id.pageProgress)
@@ -68,6 +76,12 @@ class BrowserActivity : AppCompatActivity() {
             override fun onProgressChanged(view: WebView?, p: Int) {
                 progress.progress = p
                 progress.visibility = if (p in 1..99) View.VISIBLE else View.INVISIBLE
+                val l = p in 1..99
+                if (l != loading) {
+                    loading = l
+                    reloadBtn.setImageResource(if (l) R.drawable.ic_close else R.drawable.ic_refresh)
+                    reloadBtn.contentDescription = if (l) "불러오기 중지" else "새로고침"
+                }
             }
         }
         web.webViewClient = object : WebViewClient() {
@@ -81,13 +95,14 @@ class BrowserActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                urlEdit.setText(url)
+                showUrl(url)
                 BrowserData.addHistory(this@BrowserActivity, view.title ?: "", url)
                 // <video> 태그의 주소도 확인 (몇 초 간격으로 반복)
                 view.evaluateJavascript(SCAN_JS, null)
             }
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                url?.let { showUrl(it) }
                 pageTranslated = false
                 synchronized(found) { found.clear(); foundHeaders.clear(); fromTag.clear() }
                 runOnUiThread { updateButton() }
@@ -103,8 +118,13 @@ class BrowserActivity : AppCompatActivity() {
             } else false
         }
         watch.setOnClickListener { chooseAndPlay() }
-        findViewById<Button>(R.id.menuButton).setOnClickListener { showMenu() }
-        findViewById<Button>(R.id.reloadButton).setOnClickListener { web.reload() }
+        findViewById<View>(R.id.menuButton).setOnClickListener { showMenu() }
+        reloadBtn = findViewById(R.id.reloadButton)
+        reloadBtn.setOnClickListener { if (loading) web.stopLoading() else web.reload() }
+        urlEdit.setOnFocusChangeListener { _, has ->
+            if (has) { urlEdit.setText(currentUrl); urlEdit.selectAll() }
+            else showUrl(currentUrl)
+        }
         // 영상 언어 바로 바꾸기 (日 ↔ EN)
         langBtn = findViewById(R.id.langButton)
         updateLangBtn()
@@ -117,7 +137,7 @@ class BrowserActivity : AppCompatActivity() {
         }
 
         // 번역 설정 화면으로 나가기는 '설정' 버튼으로만
-        findViewById<Button>(R.id.settingsButton).setOnClickListener {
+        findViewById<View>(R.id.settingsButton).setOnClickListener {
             startActivity(Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             finish()
@@ -147,42 +167,88 @@ class BrowserActivity : AppCompatActivity() {
     @Volatile private var adBlock = true
 
     /** ★ 버튼: 즐겨찾기 추가/삭제, 즐겨찾기·방문 기록 열기, 광고 차단 켜기/끄기 */
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun showUrl(url: String) {
+        currentUrl = url
+        if (!urlEdit.hasFocus())
+            urlEdit.setText(url.removePrefix("https://").removePrefix("http://").removePrefix("www.").removeSuffix("/"))
+    }
+
+    /** 아래에서 올라오는 시트 (제목 + 내용) */
+    private fun sheet(title: String, body: android.widget.LinearLayout): com.google.android.material.bottomsheet.BottomSheetDialog {
+        val d = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(16))
+            addView(android.widget.TextView(context).apply {
+                text = title; textSize = 18f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(dp(24), dp(8), dp(24), dp(8))
+            })
+            addView(body)
+        }
+        d.setContentView(android.widget.ScrollView(this).apply { addView(box) })
+        d.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        d.behavior.skipCollapsed = true
+        return d
+    }
+
+    private fun rowView(icon: String, label: String, sub: String? = null, onClick: () -> Unit) =
+        android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(12), dp(24), dp(12))
+            val tv = android.util.TypedValue()
+            context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+            setBackgroundResource(tv.resourceId)
+            addView(android.widget.TextView(context).apply {
+                text = icon; textSize = 18f; minWidth = dp(36)
+            })
+            addView(android.widget.LinearLayout(context).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                addView(android.widget.TextView(context).apply { text = label; textSize = 16f })
+                if (sub != null) addView(android.widget.TextView(context).apply { text = sub; textSize = 12f; alpha = 0.65f })
+            })
+            setOnClickListener { onClick() }
+        }
+
+    private fun header(text: String) = android.widget.TextView(this).apply {
+        this.text = text; textSize = 13f
+        setTextColor(0xFF9C8CF5.toInt())
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setPadding(dp(24), dp(14), dp(24), dp(4))
+    }
+
     private fun showMenu() {
-        val url = web.url ?: ""
+        val url = currentUrl.ifEmpty { web.url ?: "" }
         val marked = BrowserData.isBookmarked(this, url)
-        val items = arrayOf(
-            if (marked) "★ 즐겨찾기에서 빼기" else "☆ 이 페이지 즐겨찾기",
-            "즐겨찾기 목록",
-            "방문 기록",
-            if (adBlock) "광고 차단 끄기 (지금 켜짐)" else "광고 차단 켜기 (지금 꺼짐)",
-            if (pageTranslated) "페이지 원문으로 되돌리기" else "이 페이지 한국어로 번역",
-            "영상 언어 바꾸기 (지금 ${Models.lang(this).label})",
-            "내 폰에 저장된 영상 열기",
-            "새로고침",
-            "브라우저 설정"
-        )
-        AlertDialog.Builder(this).setItems(items) { _, i ->
-            when (i) {
-                0 -> {
-                    val added = BrowserData.toggleBookmark(this, web.title ?: url, url)
-                    android.widget.Toast.makeText(this, if (added) "즐겨찾기에 추가했습니다" else "즐겨찾기에서 뺐습니다",
-                        android.widget.Toast.LENGTH_SHORT).show()
-                }
-                1 -> showPages("즐겨찾기", BrowserData.bookmarks(this), canDelete = true)
-                2 -> showPages("방문 기록", BrowserData.history(this), canDelete = false)
-                3 -> {
-                    adBlock = !adBlock; BrowserData.setAdBlock(this, adBlock)
-                    web.reload()
-                }
-                4 -> if (pageTranslated) {
-                    web.evaluateJavascript("window.__tr && window.__tr.restore()", null); pageTranslated = false
-                } else translatePage()
-                5 -> langBtn.performClick()
-                6 -> pickLocal.launch(LocalVideo.TYPES)
-                7 -> web.reload()
-                8 -> showSettings()
-            }
-        }.show()
+        val body = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        lateinit var d: com.google.android.material.bottomsheet.BottomSheetDialog
+        fun row(icon: String, label: String, sub: String? = null, f: () -> Unit) =
+            body.addView(rowView(icon, label, sub) { d.dismiss(); f() })
+
+        body.addView(header("이 페이지"))
+        row(if (marked) "★" else "☆", if (marked) "즐겨찾기에서 빼기" else "즐겨찾기에 추가") {
+            val added = BrowserData.toggleBookmark(this, web.title ?: url, url)
+            android.widget.Toast.makeText(this, if (added) "즐겨찾기에 추가했습니다" else "즐겨찾기에서 뺐습니다",
+                android.widget.Toast.LENGTH_SHORT).show()
+        }
+        row("가", if (pageTranslated) "원문으로 되돌리기" else "한국어로 번역", "페이지 글자를 폰 안에서 번역") {
+            if (pageTranslated) {
+                web.evaluateJavascript("window.__tr && window.__tr.restore()", null); pageTranslated = false
+            } else translatePage()
+        }
+        body.addView(header("이동"))
+        row("📑", "즐겨찾기 목록") { showPages("즐겨찾기", BrowserData.bookmarks(this), canDelete = true) }
+        row("🕘", "방문 기록") { showPages("방문 기록", BrowserData.history(this), canDelete = false) }
+        row("📁", "내 폰에 저장된 영상 열기") { pickLocal.launch(LocalVideo.TYPES) }
+        body.addView(header("설정"))
+        row("🌐", "영상 언어: ${Models.lang(this).label}", "눌러서 ${if (Models.lang(this) == Models.Lang.JA) "영어" else "일본어"}로 바꾸기") { langBtn.performClick() }
+        row("⚙", "브라우저 설정", "광고 차단 · PC 버전 · 글자 크기 · 캐시") { showSettings() }
+        row("🎬", "자막·번역 설정", "motran 설정 화면으로") { findViewById<View>(R.id.settingsButton).performClick() }
+        d = sheet("메뉴", body)
+        d.show()
     }
 
     private var mobileUa = ""
@@ -201,62 +267,68 @@ class BrowserActivity : AppCompatActivity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, BrowserData.thirdPartyCookies(this))
     }
 
-    /** 브라우저 설정 화면 */
+    /** 브라우저 설정 (바꾸면 바로 저장, 닫을 때 필요하면 새로고침) */
     private fun showSettings() {
-        val dp = resources.displayMetrics.density
-        val box = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
-        }
-        fun sw(label: String, on: Boolean) = android.widget.Switch(this).apply {
-            text = label; isChecked = on; setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
-            box.addView(this)
-        }
-        val swAd = sw("광고 차단", adBlock)
-        val swCache = sw("캐시 사용 (끄면 매번 새로 받음)", BrowserData.useCache(this))
-        val swDesk = sw("PC 버전 사이트로 보기", BrowserData.desktop(this))
-        val swCookie = sw("다른 사이트 쿠키 허용 (끄면 일부 로그인·영상이 안 될 수 있음)", BrowserData.thirdPartyCookies(this))
-
-        val zoomLabel = android.widget.TextView(this).apply { setPadding(0, (12 * dp).toInt(), 0, 0) }
-        box.addView(zoomLabel)
-        val zoom = android.widget.SeekBar(this).apply { max = 150; progress = BrowserData.textZoom(this@BrowserActivity) - 50 }
-        fun showZoom() { zoomLabel.text = "글자 크기 — ${zoom.progress + 50}%" }
-        showZoom()
-        zoom.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(b: android.widget.SeekBar?, p: Int, u: Boolean) = showZoom()
-            override fun onStartTrackingTouch(b: android.widget.SeekBar?) {}
-            override fun onStopTrackingTouch(b: android.widget.SeekBar?) {}
-        })
-        box.addView(zoom)
-
-        box.addView(android.widget.TextView(this).apply { text = "시작 페이지"; setPadding(0, (12 * dp).toInt(), 0, 0) })
-        val home = android.widget.EditText(this).apply {
-            setText(BrowserData.homePage(this@BrowserActivity)); isSingleLine = true
-            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
-        }
-        box.addView(home)
-        box.addView(Button(this).apply {
-            text = "지금 페이지를 시작 페이지로"
-            setOnClickListener { home.setText(web.url ?: "") }
-        })
-        box.addView(Button(this).apply {
-            text = "캐시·저장 데이터 관리"
-            setOnClickListener { showCache() }
-        })
-
-        AlertDialog.Builder(this).setTitle("브라우저 설정")
-            .setView(android.widget.ScrollView(this).apply { addView(box) })
-            .setPositiveButton("저장") { _, _ ->
-                adBlock = swAd.isChecked; BrowserData.setAdBlock(this, adBlock)
-                BrowserData.setUseCache(this, swCache.isChecked)
-                BrowserData.setDesktop(this, swDesk.isChecked)
-                BrowserData.setThirdPartyCookies(this, swCookie.isChecked)
-                BrowserData.setTextZoom(this, zoom.progress + 50)
-                home.text.toString().trim().takeIf { it.startsWith("http") }?.let { BrowserData.setHomePage(this, it) }
-                applySettings()
-                web.reload()
+        val body = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        var reload = false
+        fun sw(label: String, sub: String?, on: Boolean, set: (Boolean) -> Unit) {
+            val row = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(24), dp(6), dp(16), dp(6))
             }
-            .setNegativeButton("취소", null).show()
+            row.addView(android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
+                addView(android.widget.TextView(context).apply { text = label; textSize = 16f })
+                if (sub != null) addView(android.widget.TextView(context).apply { text = sub; textSize = 12f; alpha = 0.65f })
+            })
+            val s = com.google.android.material.materialswitch.MaterialSwitch(this).apply { isChecked = on }
+            s.setOnCheckedChangeListener { _, c -> set(c); applySettings(); reload = true }
+            row.addView(s)
+            row.setOnClickListener { s.toggle() }
+            body.addView(row)
+        }
+
+        body.addView(header("사이트 보기"))
+        sw("PC 버전 사이트로 보기", "끄면 휴대폰용 화면으로 열림", BrowserData.desktop(this)) { BrowserData.setDesktop(this, it) }
+        val zoomLabel = android.widget.TextView(this).apply { textSize = 16f; setPadding(dp(24), dp(10), dp(24), 0) }
+        val zoom = com.google.android.material.slider.Slider(this).apply {
+            valueFrom = 50f; valueTo = 200f; stepSize = 10f
+            value = (BrowserData.textZoom(this@BrowserActivity) / 10 * 10).coerceIn(50, 200).toFloat()
+            setPadding(dp(12), 0, dp(12), 0)
+        }
+        fun zt() { zoomLabel.text = "글자 크기  ${zoom.value.toInt()}%" }
+        zt()
+        zoom.addOnChangeListener { _, v, _ -> zt(); BrowserData.setTextZoom(this, v.toInt()); web.settings.textZoom = v.toInt() }
+        body.addView(zoomLabel); body.addView(zoom)
+
+        body.addView(header("광고·개인정보"))
+        sw("광고 차단", "알려진 광고·추적 서버 요청을 막음", adBlock) { adBlock = it; BrowserData.setAdBlock(this, it) }
+        sw("다른 사이트 쿠키 허용", "끄면 일부 로그인·영상이 안 될 수 있음", BrowserData.thirdPartyCookies(this)) { BrowserData.setThirdPartyCookies(this, it) }
+
+        body.addView(header("저장공간"))
+        sw("캐시 사용", "끄면 페이지를 매번 새로 받음", BrowserData.useCache(this)) { BrowserData.setUseCache(this, it) }
+        lateinit var d: com.google.android.material.bottomsheet.BottomSheetDialog
+        body.addView(rowView("🗂", "캐시·저장 데이터 관리", "용량 확인, 항목별 지우기") { d.dismiss(); showCache() })
+
+        body.addView(header("시작 페이지"))
+        val homeSub = { BrowserData.homePage(this).removePrefix("https://").removePrefix("http://") }
+        lateinit var homeRow: android.widget.LinearLayout
+        homeRow = rowView("🏠", "지금 페이지를 시작 페이지로", "지금: ${homeSub()}") {
+            currentUrl.takeIf { it.startsWith("http") }?.let { BrowserData.setHomePage(this, it) }
+            ((homeRow.getChildAt(1) as android.widget.LinearLayout).getChildAt(1) as android.widget.TextView).text = "지금: ${homeSub()}"
+            android.widget.Toast.makeText(this, "시작 페이지로 정했습니다", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        body.addView(homeRow)
+        body.addView(rowView("↺", "시작 페이지 기본값으로", "Google") {
+            BrowserData.setHomePage(this, "https://www.google.com")
+            ((homeRow.getChildAt(1) as android.widget.LinearLayout).getChildAt(1) as android.widget.TextView).text = "지금: ${homeSub()}"
+        })
+
+        d = sheet("브라우저 설정", body)
+        d.setOnDismissListener { if (reload) web.reload() }
+        d.show()
     }
 
     private fun dirSize(f: java.io.File): Long =
