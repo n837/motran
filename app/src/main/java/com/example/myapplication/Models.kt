@@ -107,8 +107,15 @@ object Models {
     }
 
     /** 백그라운드에서 선택된 모델 준비 */
+    /** 다운로드 진행률 0~100 (다운로드 중이 아니면 -1) — 화면의 진행 막대용 */
+    @Volatile var progress = -1
+    private val prepLock = Any()
+
+    /** 번역 모델을 아직 안 받았는지 (모바일 데이터 경고용) */
+    fun needsBigDownload(ctx: Context) = engine(ctx) == Engine.HYMT && !hymtFile(ctx).exists()
+
     fun prepare(ctx: Context, onStatus: (String) -> Unit, onDone: (Boolean) -> Unit) {
-        Thread {
+        Thread { synchronized(prepLock) {
             try {
                 // 예전 실험용 Qwen 모델(1.1GB)이 남아 있으면 정리
                 File(ctx.filesDir, "qwen2.5-1.5b-instruct-q4_k_m.gguf").delete()
@@ -135,34 +142,80 @@ object Models {
                 onStatus("준비 완료 — Whisper ${w.label} / 번역 ${eng.label}")
                 onDone(true)
             } catch (e: Exception) {
-                onStatus("모델 준비 실패: ${e.message}")
+                progress = -1
+                onStatus("모델 준비 실패: ${e.message} — 눌러서 다시 시도 (받은 부분부터 이어받음)")
                 onDone(false)
             }
-        }.start()
+        } }.start()
     }
 
+    private fun mb(b: Long) = "${b / 1_000_000}MB"
+
+    /** 끊기면 받은 부분부터 이어받음 (최대 6번 재시도), 진행률·속도·남은 시간 표시 */
     private fun download(url: String, dest: File, name: String, onStatus: (String) -> Unit) {
         val tmp = File(dest.path + ".part")
+        var attempt = 0
+        while (true) {
+            try {
+                downloadOnce(url, tmp, name, onStatus)
+                break
+            } catch (e: java.io.IOException) {
+                attempt++
+                if (attempt > 6) { progress = -1; throw java.io.IOException("$name 다운로드가 계속 끊깁니다 (${e.message})") }
+                val wait = minOf(30, 2 shl attempt)
+                for (sec in wait downTo 1) {
+                    onStatus("$name 연결이 끊겨 ${sec}초 뒤 이어받기 (${attempt}/6) · 받은 양 ${mb(tmp.length())}")
+                    Thread.sleep(1000)
+                }
+            }
+        }
+        progress = -1
+        if (!tmp.renameTo(dest)) throw java.io.IOException("$name 파일 저장 실패")
+    }
+
+    private fun downloadOnce(url: String, tmp: File, name: String, onStatus: (String) -> Unit) {
+        val have = if (tmp.exists()) tmp.length() else 0L
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.instanceFollowRedirects = true
         conn.connectTimeout = 15000; conn.readTimeout = 30000
-        val total = conn.contentLengthLong
+        if (have > 0) conn.setRequestProperty("Range", "bytes=$have-")
+        val code = conn.responseCode
+        if (code == 416) return                 // 이미 다 받음
+        if (code !in 200..299) throw java.io.IOException("HTTP $code")
+        val resume = code == 206 && have > 0
+        val start = if (resume) have else 0L
+        val len = conn.contentLengthLong
+        val total = if (len > 0) start + len else -1L
         conn.inputStream.use { input ->
-            tmp.outputStream().use { out ->
+            java.io.FileOutputStream(tmp, resume).use { out ->
                 val buf = ByteArray(256 * 1024)
-                var done = 0L; var last = -1
+                var done = start
+                val t0 = System.nanoTime(); var lastUi = 0L
                 while (true) {
                     val n = input.read(buf); if (n < 0) break
                     out.write(buf, 0, n); done += n
-                    val pct = if (total > 0) (done * 100 / total).toInt() else (done / 1_000_000).toInt()
-                    if (pct != last) {
-                        last = pct
-                        onStatus("$name 다운로드 중… " + if (total > 0) "$pct%" else "${pct}MB")
+                    val now = System.nanoTime()
+                    if (now - lastUi > 500_000_000L) {
+                        lastUi = now
+                        val sec = (now - t0) / 1e9
+                        val speed = if (sec > 0.5) (done - start) / sec else 0.0
+                        val sb = StringBuilder("$name 다운로드 중… ")
+                        if (total > 0) {
+                            val pct = (done * 100 / total).toInt()
+                            progress = pct
+                            sb.append("$pct% (${mb(done)} / ${mb(total)})")
+                            if (speed > 0) {
+                                val left = ((total - done) / speed).toLong()
+                                sb.append(" · ${String.format(java.util.Locale.US, "%.1f", speed / 1e6)}MB/s · 약 ")
+                                sb.append(if (left >= 60) "${(left + 59) / 60}분" else "${left}초").append(" 남음")
+                            }
+                        } else sb.append(mb(done))
+                        if (resume) sb.append(" · 이어받는 중")
+                        onStatus(sb.toString())
                     }
                 }
             }
         }
-        if (total > 0 && tmp.length() != total) { tmp.delete(); throw java.io.IOException("$name 다운로드가 중간에 끊겼습니다") }
-        tmp.renameTo(dest)
+        if (total > 0 && tmp.length() < total) throw java.io.IOException("중간에 끊김")
     }
 }

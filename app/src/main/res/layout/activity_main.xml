@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
@@ -39,6 +40,16 @@
         android:paddingBottom="8dp"
         android:textSize="13sp"
         android:text="대기 중" />
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/downloadProgress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:max="100"
+        android:visibility="gone"
+        app:trackCornerRadius="4dp"
+        app:trackThickness="6dp" />
 
     <!-- 시작하기 -->
     <LinearLayout style="@style/Motran.Card">

@@ -20,6 +20,8 @@ class MainActivity : AppCompatActivity() {
     private val pickLocal = LocalVideo.register(this)
 
     private lateinit var statusText: TextView
+    private lateinit var progressBar: com.google.android.material.progressindicator.LinearProgressIndicator
+    private var waitingWifi: android.net.ConnectivityManager.NetworkCallback? = null
     private val ui = Handler(Looper.getMainLooper())
     @Volatile private var modelStatus = "모델 확인 중…"
     @Volatile private var modelsReady = false
@@ -27,6 +29,9 @@ class MainActivity : AppCompatActivity() {
     private val refresh = object : Runnable {
         override fun run() {
             statusText.text = "모델: $modelStatus"
+            val pr = Models.progress
+            progressBar.visibility = if (pr >= 0) android.view.View.VISIBLE else android.view.View.GONE
+            if (pr >= 0) progressBar.setProgressCompat(pr, true)
             ui.postDelayed(this, 300)
         }
     }
@@ -42,6 +47,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         statusText = findViewById(R.id.statusText)
+        progressBar = findViewById(R.id.downloadProgress)
+        // 실패했을 때 눌러서 다시 시도
+        statusText.setOnClickListener { if (!modelsReady && !modelStatus.contains("다운로드 중")) prepareModels() }
 
         // Whisper 모델 선택 (S21 개발: base / S25 실사용: small 권장)
         val group = findViewById<RadioGroup>(R.id.modelGroup)
@@ -189,11 +197,49 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun prepareModels() {
+    private fun prepareModels(allowMobile: Boolean = false) {
         modelsReady = false
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        // 큰 번역 모델(1.35GB)을 모바일 데이터로 받기 전에 물어봄
+        if (!allowMobile && Models.needsBigDownload(this) && cm.isActiveNetworkMetered) {
+            modelStatus = "번역 모델(약 1.35GB)은 Wi‑Fi에 연결되면 받습니다 — 눌러서 지금 받기"
+            statusText.setOnClickListener { askMobileDownload() }
+            waitForWifi(cm)
+            return
+        }
+        statusText.setOnClickListener { if (!modelsReady && !modelStatus.contains("다운로드 중")) prepareModels() }
         modelStatus = "모델 확인 중…"
         Models.prepare(this, { modelStatus = it }, { modelsReady = it })
     }
+
+    private fun askMobileDownload() {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("모바일 데이터로 받을까요?")
+            .setMessage("번역 모델 Hy-MT3는 약 1.35GB입니다. 지금은 모바일 데이터에 연결되어 있어 요금이 나올 수 있습니다.\n\nWi‑Fi에 연결하면 자동으로 받습니다.")
+            .setPositiveButton("지금 받기") { _, _ -> stopWaitingWifi(); prepareModels(allowMobile = true) }
+            .setNegativeButton("Wi‑Fi 기다리기", null)
+            .show()
+    }
+
+    private fun waitForWifi(cm: android.net.ConnectivityManager) {
+        if (waitingWifi != null) return
+        val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(n: android.net.Network, caps: android.net.NetworkCapabilities) {
+                if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) ui.post {
+                    if (waitingWifi != null) { stopWaitingWifi(); prepareModels() }
+                }
+            }
+        }
+        waitingWifi = cb
+        runCatching { cm.registerDefaultNetworkCallback(cb) }
+    }
+
+    private fun stopWaitingWifi() {
+        waitingWifi?.let { cb -> runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(cb) } }
+        waitingWifi = null
+    }
+
+    override fun onDestroy() { stopWaitingWifi(); super.onDestroy() }
 
     override fun onResume() { super.onResume(); ui.post(refresh) }
     override fun onPause() { ui.removeCallbacks(refresh); super.onPause() }
